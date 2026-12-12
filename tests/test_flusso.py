@@ -10,7 +10,8 @@ os.environ["APPDATA"] = tempfile.mkdtemp()
 
 import flusso  # noqa: E402
 from archivio import AZIENDA_DEFAULT, LAVORATORE_DEFAULT, RIGA_DEFAULT, Archivio  # noqa: E402
-from importa_ricevute import leggi_testo  # noqa: E402
+from archivio import nuova_riga, nuovo_lavoratore  # noqa: E402
+from importa_ricevute import applica, leggi_testo  # noqa: E402
 
 RISORSE = os.path.join(os.path.dirname(QUI), "risorse")
 
@@ -43,6 +44,20 @@ class TestFlusso(unittest.TestCase):
         self.assertEqual(flusso.valida(root, os.path.join(RISORSE, "schema.xsd")), [])
         self.assertEqual(len(root.findall(".//PosAgri")), 2)      # una per OTD e una per OTI
 
+    def test_piu_di_50_e_default_azienda(self):
+        a, az, den = archivio_prova()
+        az.update(piu_di_50_dipendenti="N", codice_contratto="002", codice_retribuzione="O")
+        root = flusso.costruisci(a, [(az, "2026-09", den)])
+        self.assertEqual(flusso.valida(root, os.path.join(RISORSE, "schema.xsd")), [])
+        self.assertEqual(root.find(".//PiuDi50Dipendenti").text, "N")
+
+    def test_default_lavoratore_e_riga(self):
+        lav = nuovo_lavoratore({"id": "x", "codice_contratto": "002"})
+        self.assertEqual((lav["categoria"], lav["area"], lav["livello"], lav["codice_contratto"]),
+                         ("01", "3", "01", "002"))
+        self.assertEqual(nuova_riga({"codice_retribuzione": "C"})["codice_retribuzione"], "C")
+        self.assertEqual(nuova_riga({})["codice_retribuzione"], "O")
+
     def test_importi_in_euro(self):
         self.assertEqual(flusso.euro("1.234,56"), "1235")
         self.assertEqual(flusso.euro("79"), "79")
@@ -69,6 +84,26 @@ Novembre                         04                      001                    
         self.assertEqual((riga["zona_tariffaria"], riga["codice_contratto"], riga["istat"], riga["rtg"]),
                          ("04", "001", "072039", "79"))
         self.assertEqual((riga["area"], riga["livello"], riga["categoria"]), ("3", "03", "01"))
+
+    DICHIARAZIONI = """DICHIARAZIONI                                                                                    SI        NO
+Autorizzazione riscossione contributi integrativi                                                X
+Benefici contributivi                                                                            X
+Trattamento quota lavoratori                                                                               X
+Piu' di 50 dipendenti                                                                            X
+"""
+
+    def test_importa_azienda(self):
+        r = leggi_testo(self.TESTO.replace("DATI LAVORATORE", self.DICHIARAZIONI + "DATI LAVORATORE", 1))
+        self.assertEqual(r["flag"], ["S", "S", "N", "S"])
+        a = Archivio(os.path.join(os.environ["APPDATA"], "ricevuta.json"))
+        applica(a, [r], lavoratori=False)
+        az = a.dati["aziende"][0]
+        self.assertEqual((az["ragione_sociale"], az["cida"], az["codice_aziendale"], az["zona_tariffaria"],
+                          az["codice_istat_fondo"], az["codice_contratto"], az["codice_retribuzione"]),
+                         ("AZIENDA PROVA", "38589", "07203901", "04", "072039", "001", "O"))
+        self.assertEqual((az["flag_aut_ris_pre_int"], az["dich_benefici_contributivi"], az["dich_tratt_quota_lav"],
+                          az["piu_di_50_dipendenti"]), ("S", "S", "N", "S"))
+        self.assertEqual(a.dati["lavoratori"], [])          # dalla scheda Aziende solo i dati azienda
 
 
 if __name__ == "__main__":

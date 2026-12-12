@@ -83,7 +83,9 @@ def controlli(archivio, azienda, anno_mese, den):
         chi = f"{lav['cognome']} {lav['nome']}"
         if not RE_CF.match(lav["cf"].upper()):
             errori.append(f"{chi}: codice fiscale non valido.")
-        for campo, nome in (("codice_contratto", "codice contratto"), ("area", "area"), ("livello", "livello")):
+        if not (lav.get("codice_contratto") or azienda.get("codice_contratto")):
+            errori.append(f"{chi}: manca il codice contratto.")
+        for campo, nome in (("area", "area"), ("livello", "livello")):
             if not lav.get(campo):
                 errori.append(f"{chi}: manca {nome}.")
         if not (lav.get("categoria") or azienda.get("categoria")):
@@ -170,6 +172,8 @@ def costruisci(archivio, aziende_mesi):
             _sub(da, "FlagAutRisPreInt", azienda.get("flag_aut_ris_pre_int") or "S")
             _sub(da, "DichBeneficiContributivi", azienda.get("dich_benefici_contributivi") or "S")
             _sub(da, "DichTrattQuotaLav", azienda.get("dich_tratt_quota_lav") or "S")
+            if azienda.get("piu_di_50_dipendenti") in ("S", "N"):
+                _sub(da, "PiuDi50Dipendenti", azienda["piu_di_50_dipendenti"])
     return root
 
 
@@ -177,9 +181,9 @@ def _dati_retribuzione(di, azienda, lav, r):
     d = _sub(di, "DatiAgriRetribuzione")
     _sub(d, "ZonaTariffaria", lav.get("zona_tariffaria") or azienda.get("zona_tariffaria"))
     tc = _sub(d, "TipoContratto")
-    _sub(tc, "CodiceContratto", lav.get("codice_contratto") or "001")
+    _sub(tc, "CodiceContratto", lav.get("codice_contratto") or azienda.get("codice_contratto") or "001")
     tr = _sub(d, "TipoRetribuzione")
-    _sub(tr, "CodiceRetribuzione", r.get("codice_retribuzione") or "O")
+    _sub(tr, "CodiceRetribuzione", r.get("codice_retribuzione") or azienda.get("codice_retribuzione") or "O")
     if r.get("tipo_retrib_particolare"):
         _sub(tr, "TipoRetribParticolare", r["tipo_retrib_particolare"])
     if r.get("numero_giornate") not in (None, ""):

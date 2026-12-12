@@ -1,4 +1,4 @@
-UNIEMENS AGRICOLI 1.4 - flussi Uniemens/PosAgri per operai agricoli (OTD/OTI)
+UNIEMENS AGRICOLI 1.5 - flussi Uniemens/PosAgri per operai agricoli (OTD/OTI)
 ================================================================================
 
 SCARICARE IL PROGRAMMA
@@ -26,8 +26,13 @@ il programma usa l'ultima versione scaricata (o quella inclusa, 4.34.0 del 30/11
 
 USO
 1. Studio / mittente: dati di chi trasmette (una volta sola).
-2. Aziende: ragione sociale, CF, CIDA, zona tariffaria, codice ISTAT del fondo.
+2. Aziende: ragione sociale, CF, CIDA, zona tariffaria, codice ISTAT del fondo,
+   tipo contratto e tipo retribuzione predefiniti, le 4 dichiarazioni SI/NO.
+   Con "Importa da denuncia…" si compilano da soli dalla ricevuta INPS di invio
+   denuncia mensile (vedi sotto).
 3. Lavoratori: anagrafica con OTD/OTI, date, codice contratto, area, livello.
+   I nuovi lavoratori partono da categoria 01, area 3, livello 01 e dal tipo
+   contratto dell'azienda.
 4. Denuncia mensile: scegli azienda e mese, "Aggiungi lavoratori in forza",
    inserisci giornate e retribuzioni (doppio clic sulla cella), poi
    "Genera flusso XML". Il file viene validato sullo schema INPS e salvato
@@ -50,6 +55,16 @@ retribuzione teorica giornaliera e OTD/OTI (lavoratori). Basta una ricevuta
 per azienda (e per OTD/OTI); le denunce mensili non vengono modificate.
 Area, livello e categoria vengono importati dalla ricevuta quando la ricevuta
 riporta le relative colonne; se mancano il programma lo segnala e non li modifica.
+
+IMPORTA DA DENUNCIA (scheda Aziende)
+"Importa da denuncia…" legge una o più ricevute INPS di invio denuncia mensile
+e compila solo i dati dell'azienda (crea l'azienda se non esiste): ragione
+sociale, CF, CIDA, codice aziendale, zona tariffaria, codice ISTAT del fondo,
+tipo contratto (TC) e tipo retribuzione (TR) più usati nella ricevuta, e le 4
+dichiarazioni SI/NO (contributi integrativi, benefici contributivi, trattenuta
+quota lavoratori, più di 50 dipendenti). I lavoratori non vengono toccati.
+Il tipo contratto e il tipo retribuzione dell'azienda sono usati per i nuovi
+lavoratori e per le nuove righe della denuncia.
 
 DOVE SONO I DATI
 %APPDATA%\UniemensAgri\dati.json (con copia dati.json.bak a ogni salvataggio)

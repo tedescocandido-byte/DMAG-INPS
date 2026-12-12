@@ -12,10 +12,10 @@ from tkinter import filedialog, messagebox, ttk
 import aggiorna_programma
 import flusso
 import inps_update
-from archivio import AZIENDA_DEFAULT, LAVORATORE_DEFAULT, RIGA_DEFAULT, Archivio
+from archivio import AZIENDA_DEFAULT, LAVORATORE_DEFAULT, RIGA_DEFAULT, Archivio, nuova_riga, nuovo_lavoratore
 from percorsi import cartella_flussi, cartella_inps
 
-VERSIONE = "1.4"
+VERSIONE = "1.5"
 MESI = ["Gennaio", "Febbraio", "Marzo", "Aprile", "Maggio", "Giugno", "Luglio", "Agosto",
         "Settembre", "Ottobre", "Novembre", "Dicembre"]
 
@@ -149,9 +149,12 @@ class SchedaAziende(ttk.Frame):
         ("zona_tariffaria", "Zona tariffaria predefinita", "codice", "ZonaTariffaria"),
         ("codice_istat_fondo", "Codice ISTAT fondo predefinito (6 cifre)", "testo", None),
         ("categoria", "Categoria contrattuale predefinita", "codice", "CategoriaContrattuale"),
+        ("codice_contratto", "Tipo contratto predefinito", "codice", "CodiceContratto"),
+        ("codice_retribuzione", "Tipo retribuzione predefinito", "codice", "CodiceRetribuzione"),
         ("flag_aut_ris_pre_int", "Dich. riscossione contributi integrativi", "scelta", SN),
         ("dich_benefici_contributivi", "Autocertificazione benefici contributivi", "scelta", SN),
         ("dich_tratt_quota_lav", "Dich. trattenuta quota lavoratori", "scelta", SN),
+        ("piu_di_50_dipendenti", "Più di 50 dipendenti", "scelta", SN),
         ("note", "Note", "testo", None),
     ]
 
@@ -174,7 +177,12 @@ class SchedaAziende(ttk.Frame):
         b.pack(fill="x", pady=10)
         ttk.Button(b, text="Nuova", command=self.nuova).pack(side="left")
         ttk.Button(b, text="Salva", command=self.salva).pack(side="left", padx=6)
+        ttk.Button(b, text="Importa da denuncia…", command=self.importa_da_denuncia).pack(side="left", padx=(12, 0))
         ttk.Button(b, text="Elimina", command=self.elimina).pack(side="right")
+        ttk.Label(dx, text="Importa da denuncia: dalla ricevuta INPS di invio denuncia mensile (PDF) prende "
+                           "dati azienda, CIDA, zona tariffaria, ISTAT, tipo contratto, tipo retribuzione e "
+                           "le 4 dichiarazioni SI/NO.", foreground="#555", wraplength=520,
+                  justify="left").pack(anchor="w")
         self.aggiorna()
         self.nuova()
 
@@ -182,6 +190,24 @@ class SchedaAziende(ttk.Frame):
         self.albero.delete(*self.albero.get_children())
         for a in self.app.arch.aziende():
             self.albero.insert("", "end", iid=a["id"], values=(a["ragione_sociale"], a["cf"], a["cida"]))
+        if self.corrente and self.albero.exists(self.corrente.get("id", "")):
+            self.albero.selection_set(self.corrente["id"])
+
+    def importa_da_denuncia(self):
+        import importa_ricevute
+        ricevute = importa_ricevute.avvia(self.app, lavoratori=False)
+        if not ricevute:
+            return
+        self.corrente = None
+        self.aggiorna()
+        cf = ricevute[-1]["cf"]
+        az = next((a for a in self.app.arch.dati["aziende"] if a["cf"].upper() == cf), None)
+        if az:
+            self.albero.selection_set(az["id"])
+            self.albero.see(az["id"])
+            self.corrente = az
+            self.modulo.imposta(az)
+        self.app.stato("Dati azienda importati dalla ricevuta INPS.")
 
     def seleziona(self, _=None):
         s = self.albero.selection()
@@ -310,7 +336,8 @@ class SchedaLavoratori(ttk.Frame):
     def nuovo(self):
         self.corrente = None
         self.albero.selection_remove(self.albero.selection())
-        self.modulo.imposta(LAVORATORE_DEFAULT)
+        az = self.sel.azienda()
+        self.modulo.imposta(nuovo_lavoratore(az) if az else LAVORATORE_DEFAULT)
 
     def salva(self):
         az = self.sel.azienda()
@@ -493,7 +520,7 @@ class SchedaDenuncia(ttk.Frame):
                 continue
             if l["id"] in presenti or (da and da > ultimo) or (dc and dc < primo):
                 continue
-            self.righe.append(dict(RIGA_DEFAULT, lavoratore_id=l["id"], cod_agio=l.get("cod_agio", ""),
+            self.righe.append(nuova_riga(az, lavoratore_id=l["id"], cod_agio=l.get("cod_agio", ""),
                                    retrib_teorica_giorn=l.get("retrib_teorica_giorn", ""),
                                    data_cessazione=l["data_cessazione"] if dc and dc <= ultimo else ""))
             n += 1
@@ -517,7 +544,7 @@ class SchedaDenuncia(ttk.Frame):
         cb.current(0)
 
         def ok():
-            self.righe.append(dict(RIGA_DEFAULT, lavoratore_id=lav[cb.current()]["id"]))
+            self.righe.append(nuova_riga(az, lavoratore_id=lav[cb.current()]["id"]))
             self.ridisegna()
             w.destroy()
         ttk.Button(w, text="Aggiungi", command=ok).pack(pady=(0, 12))
@@ -778,6 +805,7 @@ class App(tk.Tk):
         self.barra.config(text=s)
 
     def aziende_cambiate(self):
+        self.aziende.aggiorna()
         for sel in (self.denuncia.sel, self.lavoratori.sel):
             sel.ricarica()
         self.lavoratori.aggiorna()

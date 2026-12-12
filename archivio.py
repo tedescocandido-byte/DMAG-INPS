@@ -25,15 +25,17 @@ VUOTO = {
 AZIENDA_DEFAULT = {
     "cf": "", "ragione_sociale": "", "cida": "", "codice_aziendale": "", "tipo_ditta2": "",
     "zona_tariffaria": "", "codice_istat_fondo": "", "categoria": "01",
+    "codice_contratto": "001",       # tipo contratto predefinito per i lavoratori
+    "codice_retribuzione": "O",      # tipo retribuzione predefinito per le righe della denuncia
     "flag_aut_ris_pre_int": "S", "dich_benefici_contributivi": "S",
-    "dich_tratt_quota_lav": "S", "note": "",
+    "dich_tratt_quota_lav": "S", "piu_di_50_dipendenti": "N", "note": "",
 }
 
 LAVORATORE_DEFAULT = {
     "azienda_id": "", "cf": "", "cognome": "", "nome": "",
     "tipo_manodopera": "1",          # 1 = OTD, 2 = OTI
     "data_assunzione": "", "data_cessazione": "",
-    "codice_contratto": "001", "categoria": "", "area": "3", "livello": "",
+    "codice_contratto": "001", "categoria": "01", "area": "3", "livello": "01",
     "zona_tariffaria": "", "codice_istat_fondo": "",
     "num_mens_contr": "", "retrib_teorica_giorn": "",
     "cod_agio": "", "unilav": "",
@@ -47,6 +49,17 @@ RIGA_DEFAULT = {
     "cod_agio": "", "codice_part_time": "", "ore_part_time": "",
     "data_cessazione": "", "flag_dimissioni": "",
 }
+
+
+def nuovo_lavoratore(azienda, **kw):
+    """Lavoratore con i valori predefiniti (categoria 01, area 3, livello 01) e il contratto dell'azienda."""
+    return dict(LAVORATORE_DEFAULT, azienda_id=azienda.get("id", ""),
+                codice_contratto=azienda.get("codice_contratto") or LAVORATORE_DEFAULT["codice_contratto"], **kw)
+
+
+def nuova_riga(azienda, **kw):
+    """Riga di denuncia con il tipo retribuzione predefinito dell'azienda."""
+    return dict(RIGA_DEFAULT, codice_retribuzione=azienda.get("codice_retribuzione") or "O", **kw)
 
 
 def nuovo_id():

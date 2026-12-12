@@ -124,41 +124,81 @@ def leggi_pdf(percorso):
     return r
 
 
-def applica(archivio, ricevute):
-    from archivio import AZIENDA_DEFAULT, LAVORATORE_DEFAULT
+FLAG_AZIENDA = ("flag_aut_ris_pre_int", "dich_benefici_contributivi", "dich_tratt_quota_lav",
+                "piu_di_50_dipendenti")
+NOMI_AZIENDA = {"ragione_sociale": "ragione sociale", "cida": "CIDA", "codice_aziendale": "codice aziendale",
+                "zona_tariffaria": "zona tariffaria", "codice_istat_fondo": "ISTAT fondo",
+                "codice_contratto": "tipo contratto", "codice_retribuzione": "tipo retribuzione",
+                "flag_aut_ris_pre_int": "dich. contributi integrativi",
+                "dich_benefici_contributivi": "autocert. benefici contributivi",
+                "dich_tratt_quota_lav": "dich. trattenuta quota lavoratori",
+                "piu_di_50_dipendenti": "più di 50 dipendenti"}
+
+
+def _piu_frequente(r, chiave):
+    c = Counter(x.get(chiave) for l in r["lavoratori"] for x in l["righe"] if x.get(chiave))
+    return c.most_common(1)[0][0] if c else ""
+
+
+def applica_azienda(archivio, r):
+    """Crea o aggiorna l'azienda con i dati della ricevuta: anagrafica, CIDA, codice aziendale,
+    zona tariffaria, ISTAT, tipo contratto, tipo retribuzione e le 4 dichiarazioni SI/NO.
+    Restituisce (azienda, righe di riepilogo)."""
+    from archivio import AZIENDA_DEFAULT
+    log = []
+    az = next((a for a in archivio.dati["aziende"] if a["cf"].upper() == r["cf"]), None)
+    if not az:
+        az = dict(AZIENDA_DEFAULT, cf=r["cf"], ragione_sociale=r.get("denominazione", ""))
+        log.append(f"Azienda creata: {az['ragione_sociale']}")
+    prima = dict(az)
+    if r.get("denominazione") and not az.get("ragione_sociale"):
+        az["ragione_sociale"] = r["denominazione"]
+    az["cida"] = r["cida"]
+    if r.get("codice_aziendale") and r["codice_aziendale"] != "-":
+        az["codice_aziendale"] = r["codice_aziendale"]
+    for chiave, colonna in (("zona_tariffaria", "zona_tariffaria"), ("codice_istat_fondo", "istat"),
+                            ("codice_contratto", "codice_contratto"),
+                            ("codice_retribuzione", "codice_retribuzione")):
+        v = _piu_frequente(r, colonna)
+        if v:
+            az[chiave] = v
+    if not _piu_frequente(r, "istat") and r.get("istat_comune") and not az.get("codice_istat_fondo"):
+        az["codice_istat_fondo"] = r["istat_comune"]
+    for chiave, v in zip(FLAG_AZIENDA, r.get("flag", [])):
+        az[chiave] = v
+    az = archivio.salva_azienda(az)
+    cambi = [n for k, n in NOMI_AZIENDA.items() if prima.get(k) != az.get(k)]
+    if not log:
+        log.append(f"Azienda {az['ragione_sociale']}: " + (f"aggiornati {', '.join(cambi)}" if cambi
+                                                          else "nessuna variazione"))
+    log.append(f"  CIDA {az['cida']}, codice aziendale {az.get('codice_aziendale', '')}, "
+               f"zona tariffaria {az.get('zona_tariffaria', '')}, ISTAT {az.get('codice_istat_fondo', '')}, "
+               f"tipo contratto {az.get('codice_contratto', '')}, "
+               f"tipo retribuzione {az.get('codice_retribuzione', '')}")
+    log.append("  dichiarazioni: " + ", ".join(f"{NOMI_AZIENDA[k]} {'SI' if az.get(k) == 'S' else 'NO'}"
+                                               for k in FLAG_AZIENDA))
+    flag = r.get("flag", [])
+    if len(flag) < len(FLAG_AZIENDA):
+        log.append(f"  attenzione: nella ricevuta lette {len(flag)} dichiarazioni SI/NO su "
+                   f"{len(FLAG_AZIENDA)}; le altre non sono state modificate")
+    return az, log
+
+
+def applica(archivio, ricevute, lavoratori=True):
+    from archivio import nuovo_lavoratore
     log = []
     senza_inquadramento = []
     for r in ricevute:
-        az = next((a for a in archivio.dati["aziende"] if a["cf"].upper() == r["cf"]), None)
-        if not az:
-            az = dict(AZIENDA_DEFAULT, cf=r["cf"], ragione_sociale=r.get("denominazione", ""))
-            log.append(f"Azienda creata: {az['ragione_sociale']}")
-        prima = dict(az)
-        az["cida"] = r["cida"]
-        if r.get("codice_aziendale"):
-            az["codice_aziendale"] = r["codice_aziendale"]
-        zt = Counter(x.get("zona_tariffaria") for l in r["lavoratori"] for x in l["righe"] if x.get("zona_tariffaria"))
-        ist = Counter(x.get("istat") for l in r["lavoratori"] for x in l["righe"] if x.get("istat"))
-        if zt:
-            az["zona_tariffaria"] = zt.most_common(1)[0][0]
-        if ist:
-            az["codice_istat_fondo"] = ist.most_common(1)[0][0]
-        elif r.get("istat_comune") and not az.get("codice_istat_fondo"):
-            az["codice_istat_fondo"] = r["istat_comune"]
-        for chiave, v in zip(("flag_aut_ris_pre_int", "dich_benefici_contributivi", "dich_tratt_quota_lav"),
-                             r.get("flag", [])):
-            az[chiave] = v
-        az = archivio.salva_azienda(az)
-        nomi = {"cida": "CIDA", "zona_tariffaria": "zona tariffaria", "codice_istat_fondo": "ISTAT fondo"}
-        cambi = [nomi[k] for k in nomi if prima.get(k) != az.get(k)]
-        if cambi:
-            log.append(f"{az['ragione_sociale']}: aggiornati {', '.join(cambi)} (CIDA {az['cida']})")
+        az, righe_log = applica_azienda(archivio, r)
+        log += righe_log
+        if not lavoratori:
+            continue
         for l in r["lavoratori"]:
             lav = archivio.cerca_lavoratore(az["id"], l["cf"])
             nuovo = lav is None
             if nuovo:
-                lav = dict(LAVORATORE_DEFAULT, azienda_id=az["id"], cf=l["cf"], cognome=l["cognome"],
-                           nome=l["nome"], note="Creato da ricevuta INPS: verificare area e livello")
+                lav = nuovo_lavoratore(az, cf=l["cf"], cognome=l["cognome"], nome=l["nome"],
+                                       note="Creato da ricevuta INPS: verificare area e livello")
             if r.get("tipo_manodopera") in ("1", "2"):
                 lav["tipo_manodopera"] = r["tipo_manodopera"]
             ult = l["righe"][-1] if l["righe"] else None
@@ -183,11 +223,12 @@ def applica(archivio, ricevute):
                            ("cat.", "categoria"))) if ult else ""))
     if senza_inquadramento:
         log += ["", "ATTENZIONE: in queste ricevute mancano le colonne area/livello/categoria; per "
-                    "questi lavoratori i valori NON sono stati aggiornati: " + ", ".join(senza_inquadramento)]
+                    "questi lavoratori i valori NON sono stati aggiornati (ai nuovi lavoratori sono stati "
+                    "dati categoria 01, area 3, livello 01): " + ", ".join(senza_inquadramento)]
     return log
 
 
-def avvia(app):
+def avvia(app, lavoratori=True):
     file = filedialog.askopenfilenames(title="Scegli le ricevute INPS PosAgri (PDF)",
                                        filetypes=[("PDF", "*.pdf *.PDF")])
     if not file:
@@ -205,7 +246,7 @@ def avvia(app):
     if not ricevute:
         messagebox.showwarning("Importa ricevute INPS", "\n".join(errori) or "Nessuna ricevuta letta.")
         return
-    log = applica(app.arch, ricevute)
+    log = applica(app.arch, ricevute, lavoratori=lavoratori)
     app.aziende_cambiate()
     w = tk.Toplevel(app)
     w.title("Ricevute INPS importate")
@@ -216,3 +257,4 @@ def avvia(app):
 ))
     t.config(state="disabled")
     ttk.Button(w, text="Chiudi", command=w.destroy).pack(pady=(0, 8))
+    return ricevute

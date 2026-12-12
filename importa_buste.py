@@ -126,7 +126,7 @@ def _data_it(s):
 
 def applica(archivio, cedolini):
     """Inserisce i cedolini in anagrafica e nelle denunce mensili. Restituisce un riepilogo."""
-    from archivio import AZIENDA_DEFAULT, LAVORATORE_DEFAULT, RIGA_DEFAULT
+    from archivio import AZIENDA_DEFAULT, nuova_riga, nuovo_lavoratore
     nuove_az, nuovi_lav, righe = 0, 0, 0
     toccate = set()
     for c in cedolini:
@@ -143,8 +143,8 @@ def applica(archivio, cedolini):
             archivio.salva_azienda(az)
         lav = archivio.cerca_lavoratore(az["id"], c["cf"])
         if not lav:
-            lav = dict(LAVORATORE_DEFAULT, azienda_id=az["id"], cf=c["cf"], cognome=c["cognome"],
-                       nome=c["nome"], note="Creato dall'importazione buste: verificare area e codice contratto")
+            lav = nuovo_lavoratore(az, cf=c["cf"], cognome=c["cognome"],
+                                   nome=c["nome"], note="Creato dall'importazione buste: verificare area e codice contratto")
             nuovi_lav += 1
         if c["tipo_manodopera"]:
             lav["tipo_manodopera"] = c["tipo_manodopera"]
@@ -158,11 +158,11 @@ def applica(archivio, cedolini):
 
         den = archivio.denuncia(az["id"], c["anno_mese"]) or {"tipo_dichiarazione": "P", "righe": []}
         riga = next((r for r in den["righe"] if r["lavoratore_id"] == lav["id"]
-                     and r.get("codice_retribuzione", "O") in ("O", "")), None)
+                     and r.get("codice_retribuzione", "O") in ("O", "", az.get("codice_retribuzione") or "O")), None)
         if riga is None:
-            riga = dict(RIGA_DEFAULT, lavoratore_id=lav["id"], cod_agio=lav.get("cod_agio", ""))
+            riga = nuova_riga(az, lavoratore_id=lav["id"], cod_agio=lav.get("cod_agio", ""))
             den["righe"].append(riga)
-        riga["codice_retribuzione"] = riga.get("codice_retribuzione") or "O"
+        riga["codice_retribuzione"] = riga.get("codice_retribuzione") or az.get("codice_retribuzione") or "O"
         riga["numero_giornate"] = c["giornate"]
         if c["imponibile"] is not None:
             riga["retribuzione"] = f"{c['imponibile']:.2f}".replace(".", ",")
