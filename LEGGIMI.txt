@@ -1,0 +1,56 @@
+UNIEMENS AGRICOLI 1.4 - flussi Uniemens/PosAgri per operai agricoli (OTD/OTI)
+================================================================================
+
+SCARICARE IL PROGRAMMA
+L'exe pronto è nella sezione "Releases" del repository GitHub DMAG-INPS
+(UniemensAgri.exe). Le versioni successive si installano da sole: all'avvio il
+programma controlla se c'è una versione nuova e propone di aggiornarsi
+(anche con il pulsante "Aggiorna il programma" nella scheda Aggiornamenti INPS).
+
+CREARE IL PROGRAMMA .EXE A MANO (facoltativo)
+1. Serve Python per Windows (python.org, versione 3.10 o successiva; durante
+   l'installazione spuntare "Add python.exe to PATH").
+2. Doppio clic su Crea_EXE.bat.
+3. Il programma pronto è in dist\UniemensAgri.exe: si può copiare dove si vuole.
+
+AGGIORNAMENTI INPS AUTOMATICI
+All'avvio (al massimo una volta al giorno) il programma legge la pagina INPS
+"Trasmissione UNIEMENS per datori di lavoro di aziende private" e scarica da solo,
+se cambiati:
+ - schema di validazione XSD (usato per validare ogni flusso);
+ - allegato tecnico (da cui ricava le codifiche PosAgri: codici contratto,
+   codici retribuzione, agevolazioni, zone tariffarie, ecc.);
+ - documento tecnico e tabella codici contratto (per consultazione).
+Si può forzare dalla scheda "Aggiornamenti INPS". Se il sito non risponde,
+il programma usa l'ultima versione scaricata (o quella inclusa, 4.34.0 del 30/11/2026).
+
+USO
+1. Studio / mittente: dati di chi trasmette (una volta sola).
+2. Aziende: ragione sociale, CF, CIDA, zona tariffaria, codice ISTAT del fondo.
+3. Lavoratori: anagrafica con OTD/OTI, date, codice contratto, area, livello.
+4. Denuncia mensile: scegli azienda e mese, "Aggiungi lavoratori in forza",
+   inserisci giornate e retribuzioni (doppio clic sulla cella), poi
+   "Genera flusso XML". Il file viene validato sullo schema INPS e salvato
+   in Documenti\UniemensAgri\Flussi, pronto da caricare sul sito INPS.
+
+IMPORTAZIONE BUSTE PAGA INFOPAGHE
+"Importa buste paga…" (scheda Denuncia mensile) legge uno o più PDF del Libro
+Unico InfoPaghe (modello IPWLU03), anche con più dipendenti, riepiloghi e F24
+nello stesso file. Da ogni cedolino prende: azienda (CF, ragione sociale,
+codice aziendale), periodo, lavoratore, OTD/OTI, livello, date di
+assunzione e cessazione, giornate lavorate e imponibile contributivo ("Ctr Inps").
+Prima di importare mostra un'anteprima.
+
+IMPORTAZIONE RICEVUTE INPS
+"Importa ricevute INPS…" legge le ricevute "Aziende Agricole Ricevuta invio
+Denuncia Mensile" (file RicPosAgri…pdf) e completa l'anagrafica con i dati che
+le buste non hanno: CIDA, codice aziendale, zona tariffaria, codice ISTAT del
+fondo, dichiarazioni SI/NO (azienda); zona tariffaria, codice contratto, ISTAT,
+retribuzione teorica giornaliera e OTD/OTI (lavoratori). Basta una ricevuta
+per azienda (e per OTD/OTI); le denunce mensili non vengono modificate.
+Area, livello e categoria vengono importati dalla ricevuta quando la ricevuta
+riporta le relative colonne; se mancano il programma lo segnala e non li modifica.
+
+DOVE SONO I DATI
+%APPDATA%\UniemensAgri\dati.json (con copia dati.json.bak a ogni salvataggio)
+%APPDATA%\UniemensAgri\inps\      (documenti e schema scaricati dall'INPS)
