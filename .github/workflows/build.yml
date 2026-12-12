@@ -1,8 +1,11 @@
 name: Build UniemensAgri.exe
 
+# A ogni push su main compila l'exe su Windows. Se VERSIONE in main.py non ha
+# ancora una Release, crea il tag vVERSIONE e pubblica la Release con l'exe:
+# i programmi installati la troveranno e si aggiorneranno da soli.
 on:
   push:
-    tags: ["v*"]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -24,24 +27,32 @@ jobs:
       - name: Test
         run: python -m unittest discover -s tests -v
 
-      - name: Controlla che il tag corrisponda alla versione del programma
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: Leggi versione e verifica se è già pubblicata
+        id: ver
         shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           $v = (Select-String -Path main.py -Pattern '^VERSIONE = "(.+)"').Matches[0].Groups[1].Value
-          if ("v$v" -ne "${{ github.ref_name }}") { throw "Tag ${{ github.ref_name }} diverso da VERSIONE $v in main.py" }
+          "versione=$v" >> $env:GITHUB_OUTPUT
+          gh release view "v$v" --repo "${{ github.repository }}" *> $null
+          if ($LASTEXITCODE -eq 0) { "nuova=false" >> $env:GITHUB_OUTPUT } else { "nuova=true" >> $env:GITHUB_OUTPUT }
+          $global:LASTEXITCODE = 0
 
       - name: Crea l'eseguibile
         run: python -m PyInstaller --noconfirm --onefile --windowed --name UniemensAgri --add-data "risorse;risorse" main.py
 
       - uses: actions/upload-artifact@v4
         with:
-          name: UniemensAgri
+          name: UniemensAgri-${{ steps.ver.outputs.versione }}
           path: dist/UniemensAgri.exe
 
       - name: Pubblica la Release
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: steps.ver.outputs.nuova == 'true'
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: v${{ steps.ver.outputs.versione }}
+          target_commitish: ${{ github.sha }}
+          name: Uniemens Agricoli ${{ steps.ver.outputs.versione }}
           files: dist/UniemensAgri.exe
           generate_release_notes: true

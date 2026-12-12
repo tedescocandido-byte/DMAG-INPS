@@ -17,6 +17,6 @@ OTD/OTI. L'utente è un consulente del lavoro: risposte, interfaccia e messaggi 
 
 ## Regole
 - Ogni modifica al programma: aumentare `VERSIONE` in `main.py`, aggiornare `LEGGIMI.txt`, eseguire `python -m unittest discover -s tests`.
-- Rilascio: commit su `main`, poi tag `vX.Y` uguale a `VERSIONE` → la GitHub Action compila l'exe su Windows e pubblica la Release (da cui l'exe si aggiorna da solo).
+- Rilascio: push su `main` con `VERSIONE` aumentata → la GitHub Action compila l'exe su Windows, crea il tag `vVERSIONE` e pubblica la Release (da cui l'exe si aggiorna da solo). Non serve creare tag a mano.
 - Non committare buste paga, ricevute o altri documenti con dati personali reali: nei test usare solo dati inventati.
 - Il flusso generato deve sempre superare lo schema XSD ufficiale.

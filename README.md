@@ -12,7 +12,7 @@ Ultima versione: sezione **Releases** → `UniemensAgri.exe`.
 
 ## Pubblicare una nuova versione
 1. Aumentare `VERSIONE` in `main.py` e aggiornare `LEGGIMI.txt`.
-2. Commit su `main`, poi creare il tag uguale alla versione (es. `v1.4`).
-3. La GitHub Action compila l'exe su Windows e crea la Release; i programmi installati la propongono all'avvio.
+2. Commit e push su `main`.
+3. La GitHub Action compila l'exe su Windows e, se la versione è nuova, crea il tag `vX.Y` e la Release; i programmi installati la propongono all'avvio.
 
 Istruzioni d'uso: vedere `LEGGIMI.txt`.
